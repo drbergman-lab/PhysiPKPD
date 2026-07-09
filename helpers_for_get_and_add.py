@@ -4,6 +4,8 @@ import requests
 from zipfile import ZipFile 
 import shutil
 
+REPO = "drbergman-lab/PhysiPKPD"
+
 def append_suffix(f,ext=""):
     suffix = ""
     while os.path.exists(f"{f}{suffix}{ext}"):
@@ -96,10 +98,10 @@ def get_pkpd(args, target_dir):
 
     remote_url = None
     if USE_LATEST == True:
-        response = requests.get(f"https://api.github.com/repos/drbergman/PhysiPKPD/releases/latest")
+        response = requests.get(f"https://api.github.com/repos/{REPO}/releases/latest")
         remote_url =  response.json()["zipball_url"]
     elif USE_TAG:
-        response = requests.get(f"https://api.github.com/repos/drbergman/PhysiPKPD/tags")
+        response = requests.get(f"https://api.github.com/repos/{REPO}/tags")
         if PKPD_TAG.startswith('v') is False:
             PKPD_TAG = f"v{PKPD_TAG}"
         for tag in response.json():
@@ -107,7 +109,7 @@ def get_pkpd(args, target_dir):
                 remote_url = tag["zipball_url"]
                 break
     else:
-        remote_url = 'https://github.com/drbergman/PhysiPKPD/archive/refs/heads/' + PKPD_BRANCH + '.zip'
+        remote_url = f"https://github.com/{REPO}/archive/refs/heads/{PKPD_BRANCH}.zip"
 
     print(f"PKPD remote_url = {remote_url}")
     pkpd_target_dir = append_suffix("PhysiPKPD-TEMP")
@@ -271,10 +273,19 @@ def update_physicell_files(DIR, project_loaded=False):
             add_samples_to_makefile(f, f"{DIR}/Makefile")
 
 def add_samples_to_makefile(samples_file, path_to_makefile):
+    content = samples_file.read()
+
+    if os.path.exists(path_to_makefile):
+        with open(path_to_makefile, 'r') as f:
+            existing = f.read()
+        if content in existing:
+            print(f"WARNING: Found PhysiPKPD sample targets already defined in {path_to_makefile}. Skipping.")
+            return
+
     # Update Makefile
     print("----------------------")
     print(f"Now updating {path_to_makefile} to be ready to make PhysiPKPD samples and projects.")
 
     with open(path_to_makefile, 'a') as f:
         f.write("\n")
-        shutil.copyfileobj(samples_file, f)
+        f.write(content)

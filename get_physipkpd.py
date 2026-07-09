@@ -84,16 +84,16 @@ if USE_STUDIO:
     i+=1
     print(f"\t  For a sample project:")
     print(f"\t\t(MacOS/Unix)\tpython ../{studio_dir}/bin/studio.py -c ./config/pkpd_model.xml -e pkpd_sample --pkpd")
-    print(f"\t\t(Windows)\tpython ..\{studio_dir}\bin\studio.py -c .\config\pkpd_model.xml -e pkpd_sample.exe --pkpd\n")
+    print(f"\t\t(Windows)\tpython ..\\{studio_dir}\\bin\\studio.py -c .\\config\\pkpd_model.xml -e pkpd_sample.exe --pkpd\n")
     print(f"\t  For a template project:")
     print(f"\t\t(MacOS/Unix)\tpython ../{studio_dir}/bin/studio.py -c ./config/pkpd_model.xml -e pkpd_project --pkpd")
-    print(f"\t\t(Windows)\tpython ..\{studio_dir}\bin\studio.py -c .\config\pkpd_model.xml -e pkpd_project.exe --pkpd\n\n")
+    print(f"\t\t(Windows)\tpython ..\\{studio_dir}\\bin\\studio.py -c .\\config\\pkpd_model.xml -e pkpd_project.exe --pkpd\n\n")
 else:
     print(f"\t{i}a. Run the samples with")
     print("\t\t(MaxOS/Unix) ./pkpd_sample ./config/pkpd_model.xml")
-    print(f"\t\t(Windows) pkpd_sample.exe .\config\pkpd_model.xml")
+    print(f"\t\t(Windows) pkpd_sample.exe .\\config\\pkpd_model.xml")
     print(f"\t{i}b. Run the template projects with")
     i+=1
     print(f"\t\t (MaxOS/Unix) ./pkpd_project ./config/pkpd_model.xml")
-    print(f"\t\t (Windows) pkpd_project.exe .\config\pkpd_model.xml")
+    print(f"\t\t (Windows) pkpd_project.exe .\\config\\pkpd_model.xml")
 print_generic_pkpd_advice(i)
