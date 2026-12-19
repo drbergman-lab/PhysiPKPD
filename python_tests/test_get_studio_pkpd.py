@@ -3,12 +3,12 @@ import pytest
 import helpers_for_get_and_add as helpers
 
 
-STUDIO_RELEASES_URL = "https://api.github.com/repos/drbergman/PhysiCell-Studio/releases"
+STUDIO_RELEASES_URL = "https://api.github.com/repos/drbergman/PhysiCell-Studio/releases?per_page=100"
 
 
 def test_no_op_when_use_studio_is_false(request_router):
     # No routes registered at all -- any HTTP call would raise AssertionError.
-    helpers.get_studio_pkpd(False, "/some/studio/dir")
+    assert helpers.get_studio_pkpd(False, "/some/studio/dir") is False
     assert request_router.calls == []
 
 
@@ -25,10 +25,10 @@ def test_picks_highest_combined_version(monkeypatch, request_router):
 
     calls = []
     monkeypatch.setattr(
-        helpers, "extract_from_url", lambda url, target_dir: calls.append((url, target_dir))
+        helpers, "extract_from_url", lambda url, target_dir, what=None: calls.append((url, target_dir))
     )
 
-    helpers.get_studio_pkpd(True, "/tmp/studio_dir")
+    assert helpers.get_studio_pkpd(True, "/tmp/studio_dir") is True
 
     assert calls == [("url_high", "/tmp/studio_dir")]
 
@@ -36,9 +36,10 @@ def test_picks_highest_combined_version(monkeypatch, request_router):
 def test_no_release_found_disables_studio(monkeypatch, request_router):
     request_router.add_json(STUDIO_RELEASES_URL, [{"tag_name": "1.5.0", "zipball_url": "x"}])
     calls = []
-    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir: calls.append(url))
+    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir, what=None: calls.append(url))
 
-    helpers.get_studio_pkpd(True, "/tmp/studio_dir")
+    # The caller must see that studio is unavailable (returning False, not just setting a local).
+    assert helpers.get_studio_pkpd(True, "/tmp/studio_dir") is False
 
     assert calls == []
 
@@ -48,10 +49,11 @@ def test_malformed_tag_name_exits(monkeypatch, request_router):
         STUDIO_RELEASES_URL,
         [{"tag_name": "this-pkpd-has-pkpd-twice", "zipball_url": "x"}],
     )
-    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir: None)
+    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir, what=None: None)
 
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as excinfo:
         helpers.get_studio_pkpd(True, "/tmp/studio_dir")
+    assert excinfo.value.code not in (0, None)
 
 
 def test_identical_versions_exits(monkeypatch, request_router):
@@ -62,7 +64,8 @@ def test_identical_versions_exits(monkeypatch, request_router):
             {"tag_name": "1.0.0-pkpd-v1.0.0", "zipball_url": "b"},
         ],
     )
-    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir: None)
+    monkeypatch.setattr(helpers, "extract_from_url", lambda url, target_dir, what=None: None)
 
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as excinfo:
         helpers.get_studio_pkpd(True, "/tmp/studio_dir")
+    assert excinfo.value.code not in (0, None)

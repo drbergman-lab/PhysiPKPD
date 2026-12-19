@@ -31,28 +31,22 @@ USE_BRANCH = BRANCH is not None
 USE_LATEST = (USE_BRANCH is False) and (TAG is None)
 USE_TAG = (USE_LATEST is False) and (USE_BRANCH is False)
 
-remote_url = None
 if USE_LATEST:
-    response = requests.get(f"https://api.github.com/repos/{OWNER}/PhysiCell/releases/latest")
+    what = f"the latest release of {OWNER}/PhysiCell"
+    response = github_get(f"https://api.github.com/repos/{OWNER}/PhysiCell/releases/latest", what)
     remote_url = response.json()["zipball_url"]
 elif USE_TAG:
-    response = requests.get(f"https://api.github.com/repos/{OWNER}/PhysiCell/tags")
-    for tag in response.json():
-        if tag["name"] == TAG:
-            remote_url = tag["zipball_url"]
-            break
+    # Build the zipball URL directly rather than searching the /tags listing, which only returns 30 tags per page.
+    # A missing tag shows up as a 404 when downloading.
+    what = f"tag {TAG} of {OWNER}/PhysiCell"
+    remote_url = f"https://api.github.com/repos/{OWNER}/PhysiCell/zipball/refs/tags/{TAG}"
 else:
-    response = requests.get(f"https://api.github.com/repos/{OWNER}/PhysiCell/branches")
-    print(response.json())
-    for branch in response.json():
-        print(f"branch = {branch}")
-        if branch["name"] == BRANCH:
-            remote_url = f"https://api.github.com/repos/{OWNER}/PhysiCell/zipball/{BRANCH}"
-            break
+    what = f"branch {BRANCH} of {OWNER}/PhysiCell"
+    remote_url = f"https://api.github.com/repos/{OWNER}/PhysiCell/zipball/{BRANCH}"
 
 print(f"remote_url = {remote_url}")
 DIR = append_suffix(DIR)
-extract_from_url(remote_url, DIR)
+extract_from_url(remote_url, DIR, what)
 print("unzipped to ",DIR)
     
 # Get PhysiPKPD stuff
@@ -64,8 +58,7 @@ update_physicell_files(DIR)
 
 # Get studio stuff
 studio_dir = append_suffix(f"{DIR}-studio")
-USE_STUDIO = args.studio
-get_studio_pkpd(USE_STUDIO, studio_dir)
+USE_STUDIO = get_studio_pkpd(args.studio, studio_dir) # False if studio was not requested or no studio-pkpd release was found
 
 # Print advice
 i=1

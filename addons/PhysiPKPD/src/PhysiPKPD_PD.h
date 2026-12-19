@@ -45,6 +45,10 @@ Pharmacodynamics_Model* create_pd_model( void );
 Pharmacodynamics_Model* create_pd_model( int substrate_index, int cell_definition_index );
 Pharmacodynamics_Model* create_pd_model( int substrate_index, std::string substrate_name, int cell_definition_index, std::string cell_definition_name );
 
+// Time tolerance used by both PK and PD when checking whether an event (dose, PD update, data write) is due.
+// Defined in PhysiPKPD_PD.cpp and set once in setup_pharmacodynamics(), after the XML config has set diffusion_dt.
+extern double PhysiPKPD_tolerance;
+
 // PD functions
 void setup_pharmacodynamics(void);
 void PD_model( double dt );

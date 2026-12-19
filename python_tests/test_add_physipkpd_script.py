@@ -70,3 +70,33 @@ def test_missing_main_cpp_exits_after_fetching_pkpd(
     assert excinfo.value.code == -1
     # get_pkpd still ran before the main.cpp check inside update_physicell_files.
     assert patched_helpers["get_pkpd"] == 1
+
+
+def test_studio_without_program_name_line_does_not_crash(
+    physicell_project, repo_root, patched_helpers, run_script, capsys
+):
+    makefile = physicell_project / "Makefile"
+    makefile.write_text(
+        "\n".join(l for l in makefile.read_text().splitlines() if not l.startswith("PROGRAM_NAME")) + "\n"
+    )
+    script = os.path.join(repo_root, "add_physipkpd.py")
+
+    run_script(script, [str(physicell_project), "--studio"])
+
+    out = capsys.readouterr().out
+    assert "Could not find a `PROGRAM_NAME := ...` line" in out
+    assert "-e <your_executable> --pkpd" in out
+
+
+def test_studio_unavailable_skips_studio_advice(
+    physicell_project, repo_root, patched_helpers, monkeypatch, run_script, capsys
+):
+    # get_studio_pkpd reports that no studio-pkpd release was found
+    monkeypatch.setattr(helpers, "get_studio_pkpd", lambda use_studio, studio_dir: False)
+    script = os.path.join(repo_root, "add_physipkpd.py")
+
+    run_script(script, [str(physicell_project), "--studio"])
+
+    out = capsys.readouterr().out
+    assert "--pkpd" not in out
+    assert "Consider passing in the --studio flag" in out

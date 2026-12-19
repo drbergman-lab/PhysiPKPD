@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include "./PhysiPKPD_PK.h"
+#include "./PhysiPKPD_PD.h" // for PhysiPKPD_tolerance
 
 #ifdef ADDON_ROADRUNNER // librr_intracellular.h will protect against redefining this
 #include "../../libRoadrunner/src/librr_intracellular.h"
@@ -15,8 +16,6 @@ void SBML_PK_Solver::advance(Pharmacokinetics_Model *pPK, double current_time)
     return;
 }
 #endif
-
-static double tolerance = 0.01 * diffusion_dt; // using this in PK_model and write_cell_data_for_plots for determining when to do these
 
 AnalyticConstant_PK_Solver::AnalyticConstant_PK_Solver()
 { return; }
@@ -366,11 +365,11 @@ void setup_pk_single_dosing_schedule(Pharmacokinetics_Model *pPK, double current
         setup_dosing_now = read_csv // read dose schedule from csv
                            || (!(schedule_node.child("confluence_start"))) && (!(schedule_node.child("confluence_condition"))) // start if user did not specify any of the parameters to determine when to start
                            || (schedule_node.child("confluence_start")) && !(schedule_node.child("confluence_start").text().as_bool())                                                                                                                                // start if user parameter says to set first dose time
-                           || ((schedule_node.child("confluence_condition")) && (current_time > pPK->pk_solver->confluence_check_time - tolerance) && (confluence_computation() > schedule_node.child("confluence_condition").text().as_double()));                         // start if confluence check is given, its time for it, and if the confluence condition is met
+                           || ((schedule_node.child("confluence_condition")) && (current_time > pPK->pk_solver->confluence_check_time - PhysiPKPD_tolerance) && (confluence_computation() > schedule_node.child("confluence_condition").text().as_double()));                         // start if confluence check is given, its time for it, and if the confluence condition is met
         // setup_dosing_now = read_csv // read dose schedule from csv
         //                    || (parameters.bools.find_index(pPK->substrate_name + "_set_first_dose_time") == -1) && (parameters.doubles.find_index(pPK->substrate_name + "_confluence_condition") == -1) // start if user did not specify any of the parameters to determine when to start
         //                    || (parameters.bools.find_index(pPK->substrate_name + "_set_first_dose_time") != -1) && parameters.bools(pPK->substrate_name + "_set_first_dose_time")                                                                                                                                   // start if user parameter says to set first dose time
-        //                    || (parameters.doubles.find_index(pPK->substrate_name + "_confluence_condition") != -1 && (current_time > pPK->pk_solver->confluence_check_time - tolerance) && (confluence_computation() > parameters.doubles(pPK->substrate_name + "_confluence_condition")));                         // start if confluence check is given, its time for it, and if the confluence condition is met
+        //                    || (parameters.doubles.find_index(pPK->substrate_name + "_confluence_condition") != -1 && (current_time > pPK->pk_solver->confluence_check_time - PhysiPKPD_tolerance) && (confluence_computation() > parameters.doubles(pPK->substrate_name + "_confluence_condition")));                         // start if confluence check is given, its time for it, and if the confluence condition is met
         if (setup_dosing_now)
         {
             if (read_csv)
@@ -498,7 +497,7 @@ void setup_pk_single_dosing_schedule(Pharmacokinetics_Model *pPK, double current
             }
             pPK->dosing_schedule_setup_done = true;
         }
-        else if (current_time > pPK->pk_solver->confluence_check_time - tolerance)
+        else if (current_time > pPK->pk_solver->confluence_check_time - PhysiPKPD_tolerance)
         {
             if (!(schedule_node.child("confluence_condition")))
             {
@@ -548,7 +547,7 @@ void read_time_parameter(double &time, const pugi::char_t* par_name, pugi::xml_n
 void AnalyticConstant_PK_Solver::advance(Pharmacokinetics_Model *pPK, double current_time)
 {
     // set value if time for that
-    if (dose_count < max_doses && current_time > dose_times[dose_count] - tolerance)
+    if (dose_count < max_doses && current_time > dose_times[dose_count] - PhysiPKPD_tolerance)
     {
         circulation_concentration = dose_amounts[dose_count];
         std::cout << "PhysiPKPD Update: Dosing " << dose_amounts[dose_count] << " to " << pPK->substrate_name << " at time " << current_time << "." << std::endl
@@ -561,7 +560,7 @@ void AnalyticConstant_PK_Solver::advance(Pharmacokinetics_Model *pPK, double cur
 void Analytic2C_PK_Solver::advance(Pharmacokinetics_Model *pPK, double current_time)
 {
     // add dose if time for that
-    if (dose_count < max_doses && current_time > dose_times[dose_count] - tolerance)
+    if (dose_count < max_doses && current_time > dose_times[dose_count] - PhysiPKPD_tolerance)
     {
         compartment_concentrations[0] += dose_amounts[dose_count];
         std::cout << "PhysiPKPD Update: Dosing " << dose_amounts[dose_count] << " to " << pPK->substrate_name << " at time " << current_time << "." << std::endl
@@ -581,7 +580,7 @@ void Analytic2C_PK_Solver::advance(Pharmacokinetics_Model *pPK, double current_t
 void Analytic1C_PK_Solver::advance(Pharmacokinetics_Model *pPK, double current_time)
 {
     // add dose if time for that
-    if (dose_count < max_doses && current_time > dose_times[dose_count] - tolerance)
+    if (dose_count < max_doses && current_time > dose_times[dose_count] - PhysiPKPD_tolerance)
     {
         circulation_concentration += dose_amounts[dose_count];
         std::cout << "PhysiPKPD Update: Dosing " << dose_amounts[dose_count] << " to " << pPK->substrate_name << " at time " << current_time << "." << std::endl
@@ -630,7 +629,7 @@ void write_cell_data_for_plots(double current_time, char delim = ',')
 
     static double next_write_time = 0;
     static double csv_data_interval = parameters.doubles.find_index("csv_data_interval") == -1 ? 9e9 : parameters.doubles("csv_data_interval");
-    if (current_time > next_write_time - tolerance)
+    if (current_time > next_write_time - PhysiPKPD_tolerance)
     {
         // std::cout << "TIMEEEE" << current_time << std::endl;
         double data_time = current_time;

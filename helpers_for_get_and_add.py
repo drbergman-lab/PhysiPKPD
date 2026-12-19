@@ -1,10 +1,37 @@
 import os
+import sys
 import argparse
 import requests
-from zipfile import ZipFile 
+from zipfile import ZipFile, BadZipFile
 import shutil
 
 REPO = "drbergman-lab/PhysiPKPD"
+REQUEST_TIMEOUT = 60 # seconds to wait on GitHub before giving up
+
+def _auth_headers(url):
+    # Optional: set GITHUB_TOKEN to raise GitHub's API rate limit. Only sent to api.github.com.
+    token = os.environ.get("GITHUB_TOKEN")
+    if token and url.startswith("https://api.github.com/"):
+        return {"Authorization": f"Bearer {token}"}
+    return {}
+
+def github_get(url, what):
+    """GET `url` and return the response, exiting with a clear message (nonzero exit code)
+    if the request fails or GitHub answers with an error. `what` describes the request for messages."""
+    try:
+        response = requests.get(url, headers=_auth_headers(url), timeout=REQUEST_TIMEOUT)
+    except requests.exceptions.RequestException as e:
+        sys.exit(f"ERROR: could not reach GitHub to get {what} ({url}): {e}")
+    status = response.status_code
+    if status == 200:
+        return response
+    headers = getattr(response, "headers", None) or {}
+    if status == 429 or (status == 403 and headers.get("X-RateLimit-Remaining") == "0"):
+        sys.exit(f"ERROR: GitHub's API rate limit was hit while getting {what}. "
+                 "Wait a while and try again, or set the GITHUB_TOKEN environment variable to a GitHub token to raise the limit.")
+    if status == 404:
+        sys.exit(f"ERROR: GitHub could not find {what} ({url}). Check the owner, tag, or branch name for typos.")
+    sys.exit(f"ERROR: GitHub answered with HTTP status {status} while getting {what} ({url}).")
 
 def append_suffix(f,ext=""):
     suffix = ""
@@ -22,30 +49,41 @@ def common_flags(parser):
 
     parser.add_argument('--studio',action='store_true', help='also downloads a copy of studio with physipkpd integration')
 
-def extract_from_url(url, target_dir):
-    data = requests.get(url)
+def extract_from_url(url, target_dir, what=None):
+    if what is None:
+        what = url
+    data = github_get(url, what)
     local_file = append_suffix("temp",".zip")
-    print(f"  Extracting to {local_file}...")
-    with open(local_file, 'wb')as f:
-        f.write(data.content)
-
     temp_dir = append_suffix(f"{target_dir}-TEMP")
-    print(f"  Extracting to {temp_dir}...")
-    with ZipFile(local_file, 'r') as zObject: 
-        zObject.extractall(path=temp_dir)
+    try:
+        print(f"  Downloading to {local_file}...")
+        with open(local_file, 'wb')as f:
+            f.write(data.content)
 
-    print(f"  Moving to {target_dir}...")
-    folder_name = os.listdir(f"./{temp_dir}")[0]
-    os.rename(f"{temp_dir}/" + folder_name, target_dir)
-    os.removedirs(temp_dir)
-    os.remove(local_file)
+        print(f"  Extracting to {temp_dir}...")
+        try:
+            with ZipFile(local_file, 'r') as zObject: 
+                zObject.extractall(path=temp_dir)
+        except BadZipFile:
+            sys.exit(f"ERROR: the download of {what} ({url}) is not a valid zip file.")
+
+        print(f"  Moving to {target_dir}...")
+        folder_name = os.listdir(f"./{temp_dir}")[0]
+        os.rename(f"{temp_dir}/" + folder_name, target_dir)
+    finally:
+        if os.path.exists(temp_dir):
+            shutil.rmtree(temp_dir)
+        if os.path.exists(local_file):
+            os.remove(local_file)
 
 def get_studio_pkpd(USE_STUDIO, studio_dir):
-    if USE_STUDIO is False:
-        return
+    """Downloads the newest PhysiPKPD-enabled studio release into studio_dir.
+    Returns True if studio was downloaded, False otherwise (so the caller knows whether to use it)."""
+    if not USE_STUDIO:
+        return False
     print("----------------------")
     print("Now getting studio with physipkpd...")
-    response = requests.get(f"https://api.github.com/repos/drbergman/PhysiCell-Studio/releases")
+    response = github_get("https://api.github.com/repos/drbergman/PhysiCell-Studio/releases?per_page=100", "the list of studio releases")
     max_pkpd_version = [0,0,0,0,0,0]
     remote_url = None
     def ver_comp(old,new):
@@ -54,16 +92,14 @@ def get_studio_pkpd(USE_STUDIO, studio_dir):
         elif new[0] < old[0]:
             return False
         elif len(old) == 1 and len(new) == 1:
-            print("Two idential versions of studio found??")
-            exit()
+            sys.exit("ERROR: Two identical versions of studio-pkpd found.")
         else:
             return ver_comp(old[1:],new[1:])
     for release in response.json():
         if "pkpd" in release["tag_name"]:
             ver_bookends = release["tag_name"].split('-pkpd-')
             if len(ver_bookends) != 2:
-                print(f"Unexpected tag_name format for studio-pkpd release: {release['tag_name']}")
-                exit()
+                sys.exit(f"ERROR: Unexpected tag_name format for studio-pkpd release: {release['tag_name']}")
             if ver_bookends[0] == 'studio':
                 upstream_version = [0,0,0]
             else:
@@ -75,11 +111,11 @@ def get_studio_pkpd(USE_STUDIO, studio_dir):
                 max_pkpd_version = release_version
                 remote_url = release["zipball_url"]
     if remote_url is None:
-        print("No studio-pkpd release found???")
-        USE_STUDIO = False
-    else:
-        print(f"studio-pkpd remote_url = {remote_url}")
-        extract_from_url(remote_url, studio_dir)
+        print("WARNING: No studio-pkpd release found. Continuing without studio.")
+        return False
+    print(f"studio-pkpd remote_url = {remote_url}")
+    extract_from_url(remote_url, studio_dir, "the studio-pkpd release")
+    return True
 
 def get_pkpd(args, target_dir):
     if os.path.exists(f"{target_dir}/addons/PhysiPKPD"):
@@ -96,24 +132,23 @@ def get_pkpd(args, target_dir):
     USE_LATEST = (PKPD_USE_BRANCH is False) and (PKPD_TAG is None)
     USE_TAG = (USE_LATEST is False) and (PKPD_USE_BRANCH is False)
 
-    remote_url = None
     if USE_LATEST == True:
-        response = requests.get(f"https://api.github.com/repos/{REPO}/releases/latest")
-        remote_url =  response.json()["zipball_url"]
+        response = github_get(f"https://api.github.com/repos/{REPO}/releases/latest", f"the latest {REPO} release")
+        remote_url = response.json()["zipball_url"]
+        what = f"the latest {REPO} release"
     elif USE_TAG:
-        response = requests.get(f"https://api.github.com/repos/{REPO}/tags")
         if PKPD_TAG.startswith('v') is False:
             PKPD_TAG = f"v{PKPD_TAG}"
-        for tag in response.json():
-            if tag["name"] == PKPD_TAG:
-                remote_url = tag["zipball_url"]
-                break
+        # Build the tag's zipball URL directly; the /tags listing only returns 30 tags per page.
+        remote_url = f"https://api.github.com/repos/{REPO}/zipball/refs/tags/{PKPD_TAG}"
+        what = f"tag {PKPD_TAG} of {REPO}"
     else:
         remote_url = f"https://github.com/{REPO}/archive/refs/heads/{PKPD_BRANCH}.zip"
+        what = f"branch {PKPD_BRANCH} of {REPO}"
 
     print(f"PKPD remote_url = {remote_url}")
     pkpd_target_dir = append_suffix("PhysiPKPD-TEMP")
-    extract_from_url(remote_url, pkpd_target_dir)
+    extract_from_url(remote_url, pkpd_target_dir, what)
     print(f"extracted PhysiPKPD to {pkpd_target_dir}")
 
     os.rename(f"{pkpd_target_dir}/addons/PhysiPKPD",f"{target_dir}/addons/PhysiPKPD")
@@ -140,7 +175,7 @@ def update_physicell_files(DIR, project_loaded=False):
     main_file = f'{DIR}/main.cpp'
     if project_loaded and os.path.exists(main_file) is False:
         print(f"{main_file} does not exist so the addition of PhysiPKPD is incomplete. Make your project and re-run this to complete.")
-        exit(-1)
+        sys.exit(-1)
 
     with open(f'{DIR}/addons/PhysiPKPD/Makefile-PhysiPKPD-Samples.txt', "r") as f:
         add_samples_to_makefile(f, f"{DIR}/sample_projects/Makefile-default")
@@ -148,6 +183,15 @@ def update_physicell_files(DIR, project_loaded=False):
     if project_loaded:
         makefile = f'{DIR}/Makefile'
         makefile_temp = append_suffix(f'{DIR}/Makefile-TEMP')
+        main_temp = append_suffix(f'{DIR}/main','.cpp')
+
+        def abort(message):
+            # remove any temporary files made so far, leaving the original files untouched, then exit nonzero
+            for temp_file in (makefile_temp, main_temp):
+                if os.path.exists(temp_file):
+                    os.remove(temp_file)
+            sys.exit(f"ERROR: {message}\n\tMakefile, main.cpp, and custom_modules/custom.h were left unchanged.")
+
         add_to_makefile = True
         with open(makefile, 'r') as f:
             lines = f.readlines()
@@ -205,7 +249,6 @@ def update_physicell_files(DIR, project_loaded=False):
             return None
             
         add_to_main = True
-        main_temp = append_suffix(f'{DIR}/main','.cpp')
         with open(main_file, 'r+') as f:
             lines = f.readlines()
             if get_line_number("setup_pharmacodynamics", lines, print_missing_message=False) is not None:
@@ -219,8 +262,7 @@ def update_physicell_files(DIR, project_loaded=False):
                     with open(main_temp,'w') as f_temp:
                         f_temp.writelines(lines)  # No need to truncate as we are increasing filesize
                 else:
-                    print(f"{DIR}/main.cpp does not include `setup_tissue();`???")
-                    exit()
+                    abort(f"{DIR}/main.cpp does not include `setup_tissue();`")
                 
         if add_to_main:
             with open(main_temp, 'r+') as f:
@@ -231,25 +273,27 @@ def update_physicell_files(DIR, project_loaded=False):
                     lines.insert(line_number, "\t\t\tPK_model( PhysiCell_globals.current_time );\n\n")  # new_string should end in a newline
                     f.seek(0)  # readlines consumes the iterator, so we need to start over
                     f.writelines(lines)  # No need to truncate as we are increasing filesize
-                else:
-                    print(f"{DIR}/main.cpp does not include `microenvironment.simulate_diffusion_decay(diffusion_dt);`???")
-                    exit()
+            if line_number is None: # abort only after main_temp is closed so it can be removed (Windows cannot remove an open file)
+                abort(f"{DIR}/main.cpp does not include `microenvironment.simulate_diffusion_decay(diffusion_dt);`")
 
             print(f"{main_temp} is ready for PhysiPKPD. Editing other files first before overwriting {main_file}")
 
-        with open(f"{DIR}/custom_modules/custom.h", "r+") as f:
-            lines = f.readlines()
-            if get_line_number("addons/PhysiPKPD/src/PhysiPKPD.h", lines, print_missing_message=False):
-                print("Found addons/PhysiPKPD/src/PhysiPKPD.h in {DIR}/custom_modules/custom.h. Not going to add it again here.")
-            else:
-                line_number = get_line_number("#include", lines)
-                if line_number is not None:
-                    lines.insert(line_number,'#include "../addons/PhysiPKPD/src/PhysiPKPD.h"\n')
-                    f.seek(0)
-                    f.writelines(lines)
-                else:
-                    print(f"{DIR}/custom_modules/custom.h does not have any `#include` statements???")
-                    exit()
+        custom_h_file = f"{DIR}/custom_modules/custom.h"
+        with open(custom_h_file, "r") as f:
+            custom_h_lines = f.readlines()
+        add_to_custom_h = get_line_number("addons/PhysiPKPD/src/PhysiPKPD.h", custom_h_lines, print_missing_message=False) is None
+        if not add_to_custom_h:
+            print(f"Found addons/PhysiPKPD/src/PhysiPKPD.h in {custom_h_file}. Not going to add it again here.")
+        else:
+            line_number = get_line_number("#include", custom_h_lines, print_missing_message=False)
+            if line_number is None:
+                abort(f"{custom_h_file} does not have any `#include` statements")
+            custom_h_lines.insert(line_number,'#include "../addons/PhysiPKPD/src/PhysiPKPD.h"\n')
+
+        # All checks passed; now overwrite the project files.
+        if add_to_custom_h:
+            with open(custom_h_file, "w") as f:
+                f.writelines(custom_h_lines)
 
         if add_to_makefile:
             with open(makefile, 'w') as f:

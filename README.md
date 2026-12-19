@@ -18,17 +18,21 @@ python add_physipkpd.py path/to/project/dir --studio
    * The `--studio` flag downloads a PhysiPKPD-enabled version of PhysiCell-Studio to help build the model
 3. Follow output for next steps
 
+The scripts need Python (tested on 3.11 through 3.14) with the `requests` package.
+They download from GitHub's API, which limits how many requests you can make without signing in.
+If a script says the rate limit was hit, wait a while or set the `GITHUB_TOKEN` environment variable to a GitHub token and run it again.
+
 **Note**: This script will perform the steps [below](#AddingManually), except updates to the configuration file. Specifically, it will...
-*  add lines to your project's `main.cpp`, `custom.h`, `custom.cpp`, and `Makefile`
+*  add lines to your project's `main.cpp`, `custom_modules/custom.h`, and `Makefile`
 *  add PhysiPKPD to your project's `addons` if it does not exist already
 *  create a new copy of the PhysiPKPD-enabled studio at the same directory level as your project
 
 ### ...by downloading PhysiPKPD and adding to a working PhysiCell directory <a name="DL"></a>
 1. Download the repository and unzip the file.
 2. Move the folder `PhysiPKPD/addons/PhysiPKPD` into `PhysiCell/addons/`
-3. Move the folder `PhysiPKPD/sample_projects_phsyipkpd` into `PhysiCell`
+3. Move the folder `PhysiPKPD/sample_projects_physipkpd` into `PhysiCell`
 4. Open `PhysiCell/sample_projects/Makefile-default` (the one that `make reset` will put it in the main PhysiCell directory)
-5. Add the text from `PhysiCell/addons/PhysiPKPD/Makefile-PhysiPKPD_Addendum` to `PhysiCell/sample_projects/Makefile-default` (anywhere should work, perhaps best around line 195 at the end of the other sample projects)
+5. Add the text from `PhysiCell/addons/PhysiPKPD/Makefile-PhysiPKPD-Samples.txt` to `PhysiCell/sample_projects/Makefile-default` (anywhere should work, perhaps best around line 195 at the end of the other sample projects)
 
 ### ...by cloning the repository
 1. Fork this repository to your own GitHub account.
@@ -40,7 +44,7 @@ python add_physipkpd.py path/to/project/dir --studio
 Congratulations! You're ready to try out PhysiPKPD!
 
 ## Running the sample projects
-There are 5 sample projects currently distributed with PhysiPKPD.
+There are 5 sample projects currently distributed with PhysiPKPD, plus a deprecated one.
 They highlight some of the possible behaviors achievable with PhysiPKPD.
 To run one of these samples, do the following:
 
