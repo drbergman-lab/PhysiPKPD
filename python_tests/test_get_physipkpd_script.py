@@ -40,7 +40,7 @@ def test_end_to_end_defaults(tmp_path, monkeypatch, repo_root, patched_helpers, 
     assert "setup_pharmacodynamics" not in main_cpp
 
     assert patched_helpers["get_pkpd"] == 1
-    assert patched_helpers["get_studio_pkpd"] == [(False, patched_helpers["get_studio_pkpd"][0][1])]
+    assert patched_helpers["get_studio"] == [(False, patched_helpers["get_studio"][0][1])]
 
 
 def test_end_to_end_with_tag(tmp_path, monkeypatch, repo_root, patched_helpers, request_router, run_script, capsys):

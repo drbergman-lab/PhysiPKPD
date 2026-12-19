@@ -6,7 +6,7 @@
 ```
 python get_physipkpd.py --dir path/to/project/dir --studio
 ```
-   * The `--studio` flag downloads a PhysiPKPD-enabled version of PhysiCell-Studio to help build the model
+   * The `--studio` flag downloads the latest [PhysiCell-Studio](https://github.com/PhysiCell-Tools/PhysiCell-Studio) release to help build the model. Studio supports PhysiPKPD from version 2.47.0 when launched with `--pkpd`
 3. Follow output for next steps
 
 ### ...adding PhysiPKPD to an existing project
@@ -15,7 +15,7 @@ python get_physipkpd.py --dir path/to/project/dir --studio
 ```
 python add_physipkpd.py path/to/project/dir --studio
 ```
-   * The `--studio` flag downloads a PhysiPKPD-enabled version of PhysiCell-Studio to help build the model
+   * The `--studio` flag downloads the latest [PhysiCell-Studio](https://github.com/PhysiCell-Tools/PhysiCell-Studio) release to help build the model. Studio supports PhysiPKPD from version 2.47.0 when launched with `--pkpd`
 3. Follow output for next steps
 
 The scripts need Python (tested on 3.11 through 3.14) with the `requests` package.
@@ -25,7 +25,7 @@ If a script says the rate limit was hit, wait a while or set the `GITHUB_TOKEN` 
 **Note**: This script will perform the steps [below](#AddingManually), except updates to the configuration file. Specifically, it will...
 *  add lines to your project's `main.cpp`, `custom_modules/custom.h`, and `Makefile`
 *  add PhysiPKPD to your project's `addons` if it does not exist already
-*  create a new copy of the PhysiPKPD-enabled studio at the same directory level as your project
+*  with `--studio`, download PhysiCell-Studio at the same directory level as your project
 
 ### ...by downloading PhysiPKPD and adding to a working PhysiCell directory <a name="DL"></a>
 1. Download the repository and unzip the file.

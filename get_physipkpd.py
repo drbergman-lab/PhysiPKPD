@@ -58,7 +58,7 @@ update_physicell_files(DIR)
 
 # Get studio stuff
 studio_dir = append_suffix(f"{DIR}-studio")
-USE_STUDIO = get_studio_pkpd(args.studio, studio_dir) # False if studio was not requested or no studio-pkpd release was found
+USE_STUDIO = get_studio(args.studio, studio_dir) # False if studio was not requested
 
 # Print advice
 i=1

@@ -192,25 +192,25 @@ def physicell_project(tmp_path):
 
 @pytest.fixture
 def patched_helpers(monkeypatch):
-    """Stubs out the network-touching helpers (get_pkpd, get_studio_pkpd) so
+    """Stubs out the network-touching helpers (get_pkpd, get_studio) so
     the add_physipkpd.py / get_physipkpd.py scripts can be driven end-to-end
     without any HTTP calls, while still exercising the real file-editing
     logic in update_physicell_files. get_pkpd is faked by copying this repo's
     real addons/PhysiPKPD and sample_projects_physipkpd into place."""
     import helpers_for_get_and_add as helpers
 
-    calls = {"get_pkpd": 0, "get_studio_pkpd": []}
+    calls = {"get_pkpd": 0, "get_studio": []}
 
     def fake_get_pkpd(args, target_dir):
         calls["get_pkpd"] += 1
         install_real_pkpd_addon(target_dir)
 
-    def fake_get_studio_pkpd(use_studio, studio_dir):
-        calls["get_studio_pkpd"].append((use_studio, studio_dir))
+    def fake_get_studio(use_studio, studio_dir):
+        calls["get_studio"].append((use_studio, studio_dir))
         return use_studio
 
     monkeypatch.setattr(helpers, "get_pkpd", fake_get_pkpd)
-    monkeypatch.setattr(helpers, "get_studio_pkpd", fake_get_studio_pkpd)
+    monkeypatch.setattr(helpers, "get_studio", fake_get_studio)
     return calls
 
 

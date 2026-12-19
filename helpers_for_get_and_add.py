@@ -47,7 +47,7 @@ def common_flags(parser):
     group.add_argument('-pt','--pkpd_tag', default=None, help='the tag of the PhysiCell release to use')
     group.add_argument('-pb','--pkpd_branch', default=None, help='use this branch of a PhysiCell fork rather than a release')
 
-    parser.add_argument('--studio',action='store_true', help='also downloads a copy of studio with physipkpd integration')
+    parser.add_argument('--studio',action='store_true', help='also downloads the latest PhysiCell-Studio release (run it with --pkpd)')
 
 def extract_from_url(url, target_dir, what=None):
     if what is None:
@@ -76,45 +76,20 @@ def extract_from_url(url, target_dir, what=None):
         if os.path.exists(local_file):
             os.remove(local_file)
 
-def get_studio_pkpd(USE_STUDIO, studio_dir):
-    """Downloads the newest PhysiPKPD-enabled studio release into studio_dir.
-    Returns True if studio was downloaded, False otherwise (so the caller knows whether to use it)."""
+STUDIO_REPO = "PhysiCell-Tools/PhysiCell-Studio"
+
+def get_studio(USE_STUDIO, studio_dir):
+    """Downloads the latest PhysiCell-Studio release into studio_dir. Studio has supported
+    PhysiPKPD since 2.47.0: launch it with the --pkpd flag.
+    Returns True if studio was downloaded, False if it was not requested."""
     if not USE_STUDIO:
         return False
     print("----------------------")
-    print("Now getting studio with physipkpd...")
-    response = github_get("https://api.github.com/repos/drbergman/PhysiCell-Studio/releases?per_page=100", "the list of studio releases")
-    max_pkpd_version = [0,0,0,0,0,0]
-    remote_url = None
-    def ver_comp(old,new):
-        if new[0] > old[0]:
-            return True
-        elif new[0] < old[0]:
-            return False
-        elif len(old) == 1 and len(new) == 1:
-            sys.exit("ERROR: Two identical versions of studio-pkpd found.")
-        else:
-            return ver_comp(old[1:],new[1:])
-    for release in response.json():
-        if "pkpd" in release["tag_name"]:
-            ver_bookends = release["tag_name"].split('-pkpd-')
-            if len(ver_bookends) != 2:
-                sys.exit(f"ERROR: Unexpected tag_name format for studio-pkpd release: {release['tag_name']}")
-            if ver_bookends[0] == 'studio':
-                upstream_version = [0,0,0]
-            else:
-                upstream_version = [int(x) for x in ver_bookends[0].split('.')]
-            pkpd_version_str = ver_bookends[1].lstrip('v')
-            pkpd_version = [int(x) for x in pkpd_version_str.split('.')]
-            release_version = [*upstream_version,*pkpd_version]
-            if ver_comp(max_pkpd_version, release_version):
-                max_pkpd_version = release_version
-                remote_url = release["zipball_url"]
-    if remote_url is None:
-        print("WARNING: No studio-pkpd release found. Continuing without studio.")
-        return False
-    print(f"studio-pkpd remote_url = {remote_url}")
-    extract_from_url(remote_url, studio_dir, "the studio-pkpd release")
+    print("Now getting PhysiCell-Studio...")
+    response = github_get(f"https://api.github.com/repos/{STUDIO_REPO}/releases/latest", "the latest PhysiCell-Studio release")
+    release = response.json()
+    print(f"PhysiCell-Studio {release['tag_name']}")
+    extract_from_url(release["zipball_url"], studio_dir, f"PhysiCell-Studio {release['tag_name']}")
     return True
 
 def get_pkpd(args, target_dir):

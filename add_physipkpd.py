@@ -30,7 +30,7 @@ update_physicell_files(DIR, project_loaded=True)
 # Get studio stuff
 dir_name = os.path.abspath(DIR).split(os.sep)[-1] # protects aginst using the current working directory "."
 studio_dir = append_suffix(f"{DIR}/../{dir_name}-studio")
-USE_STUDIO = get_studio_pkpd(args.studio, studio_dir) # False if studio was not requested or no studio-pkpd release was found
+USE_STUDIO = get_studio(args.studio, studio_dir) # False if studio was not requested
 if USE_STUDIO:
     project_name = None
     makefile = f"{DIR}/Makefile"
