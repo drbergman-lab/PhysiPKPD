@@ -23,10 +23,11 @@ def repo_root():
 # ---------------------------------------------------------------------------
 
 class FakeResponse:
-    def __init__(self, json_data=None, content=None, status_code=200):
+    def __init__(self, json_data=None, content=None, status_code=200, headers=None):
         self._json_data = json_data
         self.content = content
         self.status_code = status_code
+        self.headers = headers or {}
 
     def json(self):
         return self._json_data
@@ -38,7 +39,10 @@ class RequestRouter:
     def __init__(self):
         self._json_routes = {}
         self._content_routes = {}
+        self._status_routes = {}
+        self._raise_routes = {}
         self.calls = []
+        self.kwargs = []
 
     def add_json(self, url, data):
         self._json_routes[url] = data
@@ -46,8 +50,22 @@ class RequestRouter:
     def add_content(self, url, data):
         self._content_routes[url] = data
 
+    def add_status(self, url, status_code, headers=None):
+        """Answer `url` with an HTTP error status (e.g. 404 or a 403 rate limit)."""
+        self._status_routes[url] = (status_code, headers)
+
+    def add_exception(self, url, exc):
+        """Raise `exc` (e.g. requests.exceptions.ConnectionError) when `url` is requested."""
+        self._raise_routes[url] = exc
+
     def __call__(self, url, *args, **kwargs):
         self.calls.append(url)
+        self.kwargs.append(kwargs)
+        if url in self._raise_routes:
+            raise self._raise_routes[url]
+        if url in self._status_routes:
+            status_code, headers = self._status_routes[url]
+            return FakeResponse(status_code=status_code, headers=headers)
         if url in self._json_routes:
             return FakeResponse(json_data=self._json_routes[url])
         if url in self._content_routes:
@@ -174,24 +192,25 @@ def physicell_project(tmp_path):
 
 @pytest.fixture
 def patched_helpers(monkeypatch):
-    """Stubs out the network-touching helpers (get_pkpd, get_studio_pkpd) so
+    """Stubs out the network-touching helpers (get_pkpd, get_studio) so
     the add_physipkpd.py / get_physipkpd.py scripts can be driven end-to-end
     without any HTTP calls, while still exercising the real file-editing
     logic in update_physicell_files. get_pkpd is faked by copying this repo's
     real addons/PhysiPKPD and sample_projects_physipkpd into place."""
     import helpers_for_get_and_add as helpers
 
-    calls = {"get_pkpd": 0, "get_studio_pkpd": []}
+    calls = {"get_pkpd": 0, "get_studio": []}
 
     def fake_get_pkpd(args, target_dir):
         calls["get_pkpd"] += 1
         install_real_pkpd_addon(target_dir)
 
-    def fake_get_studio_pkpd(use_studio, studio_dir):
-        calls["get_studio_pkpd"].append((use_studio, studio_dir))
+    def fake_get_studio(use_studio, studio_dir):
+        calls["get_studio"].append((use_studio, studio_dir))
+        return use_studio
 
     monkeypatch.setattr(helpers, "get_pkpd", fake_get_pkpd)
-    monkeypatch.setattr(helpers, "get_studio_pkpd", fake_get_studio_pkpd)
+    monkeypatch.setattr(helpers, "get_studio", fake_get_studio)
     return calls
 
 

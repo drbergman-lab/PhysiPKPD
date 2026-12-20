@@ -116,3 +116,69 @@ def test_rerun_on_fresh_project_does_not_duplicate_sample_targets(physicell_proj
 
     project_makefile = read(physicell_project / "Makefile")
     assert project_makefile.count("pkpd-template:") == 1
+
+
+def test_custom_h_include_on_first_line_is_not_added_twice(physicell_project, repo_root, capsys):
+    install_real_pkpd_addon(str(physicell_project), repo_root)
+    custom_h_path = physicell_project / "custom_modules" / "custom.h"
+    # No include guard, so the PhysiPKPD include lands on line 0.
+    custom_h_path.write_text('#include "../core/PhysiCell.h"\n')
+
+    update_physicell_files(str(physicell_project), project_loaded=True)
+    update_physicell_files(str(physicell_project), project_loaded=True)
+
+    custom_h = read(custom_h_path)
+    assert custom_h.splitlines()[0] == '#include "../addons/PhysiPKPD/src/PhysiPKPD.h"'
+    assert custom_h.count("PhysiPKPD.h") == 1
+    out = capsys.readouterr().out
+    assert f"Found addons/PhysiPKPD/src/PhysiPKPD.h in {physicell_project}/custom_modules/custom.h" in out
+
+
+def test_missing_setup_tissue_exits_nonzero_and_cleans_up(physicell_project, repo_root):
+    install_real_pkpd_addon(str(physicell_project), repo_root)
+    main_path = physicell_project / "main.cpp"
+    original_main = read(main_path).replace("setup_tissue();", "")
+    main_path.write_text(original_main)
+    original_makefile = read(physicell_project / "Makefile")
+
+    with pytest.raises(SystemExit) as excinfo:
+        update_physicell_files(str(physicell_project), project_loaded=True)
+
+    assert excinfo.value.code not in (0, None)
+    assert "setup_tissue" in str(excinfo.value.code)
+    assert read(main_path) == original_main
+    assert read(physicell_project / "Makefile") == original_makefile
+    assert not any(p.name.startswith("Makefile-TEMP") for p in physicell_project.iterdir())
+    assert not any(p.name.startswith("main") and p.name != "main.cpp" for p in physicell_project.iterdir())
+
+
+def test_missing_diffusion_step_exits_nonzero_and_cleans_up(physicell_project, repo_root):
+    install_real_pkpd_addon(str(physicell_project), repo_root)
+    main_path = physicell_project / "main.cpp"
+    original_main = read(main_path).replace("microenvironment.simulate_diffusion_decay( diffusion_dt );", "")
+    main_path.write_text(original_main)
+
+    with pytest.raises(SystemExit) as excinfo:
+        update_physicell_files(str(physicell_project), project_loaded=True)
+
+    assert excinfo.value.code not in (0, None)
+    assert read(main_path) == original_main
+    assert not any(p.name.startswith("Makefile-TEMP") for p in physicell_project.iterdir())
+    assert not any(p.name.startswith("main") and p.name != "main.cpp" for p in physicell_project.iterdir())
+
+
+def test_custom_h_without_includes_exits_nonzero_and_leaves_files_unchanged(physicell_project, repo_root):
+    install_real_pkpd_addon(str(physicell_project), repo_root)
+    custom_h_path = physicell_project / "custom_modules" / "custom.h"
+    custom_h_path.write_text("// no includes here\n")
+    original_main = read(physicell_project / "main.cpp")
+    original_makefile = read(physicell_project / "Makefile")
+
+    with pytest.raises(SystemExit) as excinfo:
+        update_physicell_files(str(physicell_project), project_loaded=True)
+
+    assert excinfo.value.code not in (0, None)
+    assert read(custom_h_path) == "// no includes here\n"
+    assert read(physicell_project / "main.cpp") == original_main
+    assert read(physicell_project / "Makefile") == original_makefile
+    assert not any(p.name.startswith("Makefile-TEMP") for p in physicell_project.iterdir())

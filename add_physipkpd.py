@@ -18,7 +18,7 @@ DIR = args.DIR
 
 if os.path.exists(DIR) is False:
     print(f"The target project directory {DIR} cannot be found...\n\tCheck for typos and try again.")
-    exit(-1)
+    sys.exit(-1)
 
 # Get PhysiPKPD stuff
 print("----------------------")
@@ -30,14 +30,18 @@ update_physicell_files(DIR, project_loaded=True)
 # Get studio stuff
 dir_name = os.path.abspath(DIR).split(os.sep)[-1] # protects aginst using the current working directory "."
 studio_dir = append_suffix(f"{DIR}/../{dir_name}-studio")
-USE_STUDIO = args.studio
-get_studio_pkpd(USE_STUDIO, studio_dir)
+USE_STUDIO = get_studio(args.studio, studio_dir) # False if studio was not requested
 if USE_STUDIO:
+    project_name = None
     makefile = f"{DIR}/Makefile"
     with open(makefile, "r") as f:
         for line in f:
-            if "PROGRAM_NAME :=" in line:
-                project_name = line.split(" ")[-1].strip('\n')
+            if line.strip().startswith("PROGRAM_NAME") and ":=" in line:
+                project_name = line.split(":=", 1)[1].strip()
+                break
+    if not project_name:
+        print(f"WARNING: Could not find a `PROGRAM_NAME := ...` line in {makefile}. Replace <your_executable> below with the name of your compiled executable.")
+        project_name = "<your_executable>"
 
 # Print advice
 i=1
@@ -45,10 +49,10 @@ print(f"You are all set!")
 print(f"\t{i}. Move into your new project folder:")
 i+=1
 print(f"\t\tcd {DIR}")
-print(f"\t2. (Re-)compile the project:")
+print(f"\t{i}. (Re-)compile the project:")
 i+=1
 print(f"\t\tmake -j 8")
-if args.studio:
+if USE_STUDIO:
     print(f"\t{i}. Edit them with studio. Make sure your config file is correct:")
     i+=1
     print(f"\t     For a sample project:")

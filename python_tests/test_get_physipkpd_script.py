@@ -40,44 +40,51 @@ def test_end_to_end_defaults(tmp_path, monkeypatch, repo_root, patched_helpers, 
     assert "setup_pharmacodynamics" not in main_cpp
 
     assert patched_helpers["get_pkpd"] == 1
-    assert patched_helpers["get_studio_pkpd"] == [(False, patched_helpers["get_studio_pkpd"][0][1])]
+    assert patched_helpers["get_studio"] == [(False, patched_helpers["get_studio"][0][1])]
 
 
 def test_end_to_end_with_tag(tmp_path, monkeypatch, repo_root, patched_helpers, request_router, run_script, capsys):
     monkeypatch.chdir(tmp_path)
-    request_router.add_json(
-        "https://api.github.com/repos/MathCancer/PhysiCell/tags",
-        [
-            {"name": "1.9.0", "zipball_url": "https://example.com/wrong.zip"},
-            {"name": "1.10.0", "zipball_url": "https://example.com/physicell-tag.zip"},
-        ],
-    )
-    request_router.add_content("https://example.com/physicell-tag.zip", fake_physicell_zip_bytes())
+    # The tag's zipball URL is built directly, so older tags (beyond the first page of /tags) work too.
+    tag_url = "https://api.github.com/repos/MathCancer/PhysiCell/zipball/refs/tags/1.10.0"
+    request_router.add_content(tag_url, fake_physicell_zip_bytes())
 
     script = os.path.join(repo_root, "get_physipkpd.py")
     run_script(script, ["-d", "myproj", "-t", "1.10.0"])
 
     capsys.readouterr()
     assert (tmp_path / "myproj" / "addons" / "PhysiPKPD").is_dir()
+    assert request_router.calls == [tag_url]
+
+
+def test_unknown_tag_exits_nonzero_without_creating_project(
+    tmp_path, monkeypatch, repo_root, patched_helpers, request_router, run_script, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    request_router.add_status("https://api.github.com/repos/MathCancer/PhysiCell/zipball/refs/tags/0.0.1", 404)
+
+    script = os.path.join(repo_root, "get_physipkpd.py")
+    with pytest.raises(SystemExit) as excinfo:
+        run_script(script, ["-d", "myproj", "-t", "0.0.1"])
+
+    assert excinfo.value.code not in (0, None)
+    assert "0.0.1" in str(excinfo.value.code)
+    assert not (tmp_path / "myproj").exists()
+    assert patched_helpers["get_pkpd"] == 0
 
 
 def test_end_to_end_with_branch(tmp_path, monkeypatch, repo_root, patched_helpers, request_router, run_script, capsys):
     monkeypatch.chdir(tmp_path)
-    request_router.add_json(
-        "https://api.github.com/repos/MathCancer/PhysiCell/branches",
-        [
-            {"name": "master"},
-            {"name": "develop"},
-        ],
-    )
     zip_url = "https://api.github.com/repos/MathCancer/PhysiCell/zipball/develop"
     request_router.add_content(zip_url, fake_physicell_zip_bytes())
 
     script = os.path.join(repo_root, "get_physipkpd.py")
     run_script(script, ["-d", "myproj", "-b", "develop"])
 
-    capsys.readouterr()
+    out = capsys.readouterr().out
     assert (tmp_path / "myproj" / "addons" / "PhysiPKPD").is_dir()
+    assert request_router.calls == [zip_url]  # no /branches listing
+    assert "branch = " not in out  # debug printing removed
 
 
 def test_custom_owner_is_used_in_request_url(

@@ -2,7 +2,10 @@
 #include <fstream>
 #include "./PhysiPKPD_PD.h"
 
-static double tolerance = 0.01 * diffusion_dt; // using this in single_pd_model for determining when to do that
+// Set in setup_pharmacodynamics() to 0.01 * diffusion_dt once the XML config has been read.
+// The starting value is only a fallback for projects that never call setup_pharmacodynamics();
+// it is what the old static initializer produced (0.01 * PhysiCell's default diffusion_dt of 0.01).
+double PhysiPKPD_tolerance = 1e-4;
 // extern std::vector<double> signal_scales; 
 // extern std::map<std::string,int> signal_to_int;
 // extern std::map<int,std::string> int_to_signal; 
@@ -126,6 +129,9 @@ Pharmacodynamics_Model *create_pd_model(int cell_definition_index, std::string c
 
 void setup_pharmacodynamics()
 {
+    // main.cpp calls this after load_PhysiCell_config_file() and setup_tissue(), so diffusion_dt now holds the user's value
+    PhysiPKPD_tolerance = 0.01 * diffusion_dt;
+
     pugi::xml_node cell_defs_node = PhysiCell::physicell_config_root.child("cell_definitions");
     pugi::xml_node cell_def_node = cell_defs_node.child("cell_definition");
     while (cell_def_node)
@@ -294,7 +300,7 @@ void setup_pd_model_sbml(Pharmacodynamics_Model *pPD, pugi::xml_node substrate_n
 
 void single_pd_model(Pharmacodynamics_Model *pPD, double current_time)
 {
-    if (current_time > pPD->next_pd_time - tolerance)
+    if (current_time > pPD->next_pd_time - PhysiPKPD_tolerance)
     {
         double dt = current_time - pPD->previous_pd_time;
         pPD->previous_pd_time = current_time;
